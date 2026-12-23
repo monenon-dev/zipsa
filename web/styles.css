@@ -1,0 +1,196 @@
+/* 집사 채팅 화면 스타일. 색, 간격, 폰트는 아래 변수만 바꾸면 전체에 반영된다. */
+
+:root {
+  /* 색 */
+  --color-bg: #f5f5f5;
+  --color-surface: #ffffff;
+  --color-text: #222222;
+  --color-text-muted: #666666;
+  --color-border: #dddddd;
+  --color-user-bg: #e8e8e8;
+  --color-agent-bg: #ffffff;
+  --color-badge-bg: #eeeeee;
+  --color-badge-text: #444444;
+  --color-error: #b00020;
+  --color-error-bg: #fdecee;
+  --color-button-bg: #333333;
+  --color-button-text: #ffffff;
+
+  /* 폰트 */
+  --font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-size-base: 15px;
+  --font-size-small: 12px;
+  --font-size-title: 22px;
+  --line-height: 1.6;
+
+  /* 간격과 모양 */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --radius: 8px;
+  --max-width: 720px;
+  --avatar-size: 40px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height);
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--max-width);
+  height: 100vh;
+  margin: 0 auto;
+  padding: var(--space-md);
+}
+
+.app__header {
+  margin-bottom: var(--space-md);
+}
+
+.app__title {
+  margin: 0;
+  font-size: var(--font-size-title);
+}
+
+.app__subtitle {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-text-muted);
+}
+
+.chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat__messages {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* 메시지 한 줄: 아바타(있으면)와 말풍선을 가로로 놓는다 */
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  max-width: 85%;
+  margin-bottom: var(--space-sm);
+}
+
+.message__avatar {
+  flex: none;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  border-radius: 50%;
+}
+
+/* 테두리와 배경은 말풍선에만 둔다 */
+.message__bubble {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.message--user {
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.message--user .message__bubble {
+  flex: none;
+  max-width: 100%;
+  background: var(--color-user-bg);
+}
+
+.message--agent .message__bubble {
+  background: var(--color-agent-bg);
+}
+
+.message--pending {
+  color: var(--color-text-muted);
+}
+
+.message--error {
+  color: var(--color-error);
+}
+
+.message--error .message__bubble {
+  border-color: var(--color-error);
+  background: var(--color-error-bg);
+}
+
+.message__text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-sm);
+}
+
+.tool-badge {
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius);
+  background: var(--color-badge-bg);
+  color: var(--color-badge-text);
+  font-size: var(--font-size-small);
+}
+
+.tool-badge--error {
+  background: var(--color-error-bg);
+  color: var(--color-error);
+}
+
+.chat__form {
+  display: flex;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+.chat__input {
+  flex: 1;
+  padding: var(--space-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  resize: none;
+}
+
+.chat__send {
+  padding: 0 var(--space-lg);
+  border: none;
+  border-radius: var(--radius);
+  background: var(--color-button-bg);
+  color: var(--color-button-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.chat__send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

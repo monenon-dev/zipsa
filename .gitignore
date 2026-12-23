@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+traces/
+evals/results/
+# 카카오 API 응답 원본(상호명, 전화번호 등)이라 저장소에 올리지 않는다. --record로 각자 녹화한다.
+evals/kakao_fixtures.json
+# README는 로컬에만 둔다. GitHub에는 .github/README.md(CLAUDE.md 링크)가 표시된다.
+/README.md

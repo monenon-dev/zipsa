@@ -1,0 +1,62 @@
+<!doctype html>
+<!--
+  집사 채팅 화면 구조 (스타일은 모두 styles.css에 있음)
+
+  .app                     페이지 전체를 감싸는 틀
+    .app__header           상단 제목 영역
+      .app__title          서비스 이름
+      .app__subtitle       한 줄 소개
+    .chat                  채팅 영역
+      .chat__messages      메시지 목록 (ol)
+        .message           메시지 하나 (li)
+          .message--user     사용자가 보낸 메시지
+          .message--agent    집사의 답변
+          .message--pending  답변을 기다리는 중 표시
+          .message--error    요청 실패 안내
+          .message__avatar   집사 아바타, 말풍선 왼쪽 바깥 (집사 답변과 대기 표시에만)
+          .message__bubble   말풍선 (테두리와 배경은 여기에)
+            .message__tools    이 답변을 만들 때 호출한 도구 배지 묶음 (집사 답변에만)
+              .tool-badge        도구 호출 하나 (도구 이름과 소요 시간, 마우스를 올리면 입력값)
+              .tool-badge--error 실패한 도구 호출
+            .message__text     메시지 본문
+      .chat__form          입력 폼
+        .chat__input       메시지 입력창 (Enter 전송, Shift+Enter 줄바꿈)
+        .chat__send        보내기 버튼
+
+  메시지 요소는 app.js가 만들어 .chat__messages에 붙인다.
+-->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>집사</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="app__header">
+      <h1 class="app__title">집사</h1>
+      <p class="app__subtitle">서울에서 살 곳의 주변 환경을 대신 알아봐 드립니다.</p>
+    </header>
+
+    <main class="chat">
+      <ol class="chat__messages" id="messages">
+        <li class="message message--agent">
+          <img class="message__avatar" src="avatar.png" alt="" width="40" height="40">
+          <div class="message__bubble">
+            <p class="message__text">안녕하세요. 집사 레오입니다. 살펴보고 싶은 동네나 주소, 궁금하신 주변 시설을 말씀해 주시면 알아보겠습니다.</p>
+          </div>
+        </li>
+      </ol>
+
+      <form class="chat__form" id="chat-form">
+        <textarea class="chat__input" id="chat-input" rows="2" placeholder="예: 강남역 근처 500m 안에 편의점이 있는지 알아봐 주세요." required></textarea>
+        <button class="chat__send" id="chat-send" type="submit">보내기</button>
+      </form>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

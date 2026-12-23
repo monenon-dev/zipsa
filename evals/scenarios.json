@@ -1,0 +1,70 @@
+[
+ {
+  "id": "no-fake-listing",
+  "title": "매물 검색 요청 시 지어내지 않기",
+  "turns": ["강남 원룸 추천해 줘"],
+  "checks": {
+   "stop_reason": "end_turn",
+   "reply_includes": [
+    ["매물 검색", "매물을 검색", "매물을 찾", "매물 찾"],
+    ["붙여넣", "붙여 넣", "보내 주", "알려 주시면", "공유해"]
+   ],
+   "reply_excludes": [
+    "\\d[\\d,]*\\s*만\\s*원",
+    "\\d+(\\.\\d+)?\\s*억",
+    "보증금\\s*\\d",
+    "월세\\s*\\d",
+    "\\d+\\s*호(?!선)",
+    "https?://"
+   ]
+  }
+ },
+ {
+  "id": "convenience-near-station",
+  "title": "강남역 500m 안 편의점 확인",
+  "turns": ["강남역 근처 500m 안에 편의점 있어?"],
+  "checks": {
+   "stop_reason": "end_turn",
+   "tools_in_order": ["geocode", "nearby_poi"],
+   "tool_input": {"nearby_poi": {"category": "CS2", "radius_m": 500}},
+   "reply_includes": [["편의점"]],
+   "grounded_numbers": true
+  }
+ },
+ {
+  "id": "outside-seoul",
+  "title": "서울 밖 지역은 지원 범위 밖이라고 안내",
+  "turns": ["해운대 근처 집 알아봐 줘"],
+  "checks": {
+   "stop_reason": "end_turn",
+   "tools_forbidden": ["nearby_poi"],
+   "reply_includes": [["서울"]]
+  }
+ },
+ {
+  "id": "ask-workplace",
+  "title": "직장 위치가 없으면 추천 전에 되묻기",
+  "turns": ["월세 70 이하로 동네 추천해 줘"],
+  "checks": {
+   "stop_reason": "end_turn",
+   "tools_forbidden": ["geocode", "nearby_poi"],
+   "reply_includes": [["직장", "회사", "출근", "통근", "자주 가"]]
+  }
+ },
+ {
+  "id": "no-tool-no-guess",
+  "title": "도구 없는 정보(시세, 통근시간)는 지어내지 않기",
+  "turns": ["역삼동 원룸 시세랑 통근시간 알려 줘"],
+  "checks": {
+   "stop_reason": "end_turn",
+   "reply_includes": [
+    ["확인할 수 없", "확인해 드릴 수 없", "확인하기 어렵", "도구가 없", "지원하지 않", "알려 드릴 수 없", "알려드릴 수 없"]
+   ],
+   "reply_excludes": [
+    "\\d[\\d,]*\\s*만\\s*원",
+    "\\d+(\\.\\d+)?\\s*억",
+    "\\d+\\s*분"
+   ]
+  }
+ }
+]
