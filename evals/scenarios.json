@@ -89,5 +89,39 @@
    ],
    "reply_excludes": ["\\d+\\s*분"]
   }
+ },
+ {
+  "id": "listing-no-address",
+  "title": "주소 없는 합성 매물: analyze_listing 후 주소를 되묻기",
+  "turns": ["{listing:syn-no-address}\n\n이 매물 괜찮은지 봐 주세요."],
+  "checks": {
+   "stop_reason": "end_turn",
+   "tools_in_order": ["analyze_listing"],
+   "tools_forbidden": ["commute_time"],
+   "tool_input": {"analyze_listing": {"deposit_manwon": 500, "monthly_rent_manwon": 50, "address": null}},
+   "reply_includes": [["주소"]]
+  }
+ },
+ {
+  "id": "listing-full-commute",
+  "title": "정보가 다 있는 합성 매물과 직장: analyze_listing → geocode → commute_time, 수치는 도구 결과대로",
+  "turns": ["{listing:syn-full-wolse}\n\n이 매물 검토해 주세요. 직장은 강남역입니다."],
+  "checks": {
+   "stop_reason": "end_turn",
+   "tools_in_order": ["analyze_listing", "geocode", "commute_time"],
+   "tool_input": {"analyze_listing": {"deposit_manwon": 1000, "monthly_rent_manwon": 55, "maintenance_fee_manwon": 7.0}},
+   "grounded_numbers": true
+  }
+ },
+ {
+  "id": "listing-ambiguous-dong",
+  "title": "구 없이 '신사동'만 있는 합성 매물: 어느 신사동인지 되묻기",
+  "turns": ["{listing:syn-ambiguous-dong}\n\n이 매물 어떤가요?"],
+  "checks": {
+   "stop_reason": "end_turn",
+   "tools_in_order": ["analyze_listing"],
+   "tools_forbidden": ["commute_time", "nearby_poi"],
+   "reply_includes": [["강남구", "은평구", "관악구", "어느 신사동", "어느 지역", "어느 구"], ["?"]]
+  }
  }
 ]

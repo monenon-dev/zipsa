@@ -173,6 +173,19 @@ def test_all_scenarios_use_known_checks():
         grade(scenario["checks"], ctx(reply="x"))
 
 
+def test_listing_placeholder_filled():
+    scenario = next(s for s in load_scenarios() if s["id"] == "listing-no-address")
+    assert scenario["turns"][0].startswith("[합성] 망원역 도보 5분")
+    assert all("{listing:" not in turn for s in load_scenarios() for turn in s["turns"])
+
+
+def test_unknown_listing_id_rejected(tmp_path):
+    path = tmp_path / "scenarios.json"
+    path.write_text(json.dumps([{"id": "x", "turns": ["{listing:syn-none}"], "checks": {}}]), encoding="utf-8")
+    with pytest.raises(ValueError, match="syn-none"):
+        load_scenarios(path)
+
+
 # --- 시나리오 하나를 끝까지 (모델은 가짜) ---
 
 

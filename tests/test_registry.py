@@ -3,7 +3,7 @@ import json
 import pytest
 from pydantic import BaseModel, Field
 
-from app.harness.registry import ToolError, ToolRegistry, limit_items
+from app.harness.registry import ToolContext, ToolError, ToolRegistry, limit_items
 
 
 class EchoInput(BaseModel):
@@ -81,3 +81,24 @@ def test_limit_items():
 
     result = limit_items([1, 2], 10, total=40)
     assert result["note"] == "총 40건 중 2건 표시"
+
+
+def test_context_passed_only_to_tools_that_use_it():
+    reg = ToolRegistry()
+    seen = {}
+
+    @reg.register("ctx", "context를 받는다", EchoInput, uses_context=True)
+    def ctx_tool(args: EchoInput, context: ToolContext):
+        seen["user_texts"] = context.user_texts
+        return {}
+
+    @reg.register("plain", "context를 받지 않는다", EchoInput)
+    def plain(args: EchoInput):
+        return {}
+
+    assert not reg.execute("ctx", {"text": "a"}, ToolContext(user_texts=["안녕하세요"])).is_error
+    assert seen["user_texts"] == ["안녕하세요"]
+    assert not reg.execute("plain", {"text": "a"}, ToolContext(user_texts=["안녕하세요"])).is_error
+    # context 없이 부르면 빈 context
+    reg.execute("ctx", {"text": "a"})
+    assert seen["user_texts"] == []

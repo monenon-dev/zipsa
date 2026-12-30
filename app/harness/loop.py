@@ -2,11 +2,13 @@
 
 모델 호출 → tool_use 블록 실행 → tool_result 반환을 반복하고, 모델이 도구를 더 부르지 않으면 끝낸다.
 안전장치: 최대 반복 횟수, 누적 토큰 상한, 추정 비용 상한. 상한에 걸리면 사유를 담은 답변으로 종료한다.
+같은 도구를 같은 입력으로 다시 부르면, 이번 요청에서 이미 실패한 호출은 실행하지 않고 바로 오류를 돌려준다.
 
 messages(세션 대화 히스토리)는 호출 중에 직접 이어 붙인다. 어떤 경로로 끝나든
 마지막 메시지가 assistant가 되도록 맞춰서 다음 사용자 메시지를 바로 붙일 수 있게 한다.
 """
 
+import json
 import os
 import time
 from dataclasses import dataclass, field
@@ -15,10 +17,15 @@ from typing import Any
 import anthropic
 
 from app.harness import prompts
-from app.harness.registry import ToolRegistry
+from app.harness.registry import ToolContext, ToolOutcome, ToolRegistry
 from app.harness.trace import Tracer
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
+# 모델에게 돌려주는 하네스 오류 문구 (고객에게 보이는 말투가 아니므로 prompts.py에 두지 않는다)
+REPEATED_FAILURE = (
+    "이 도구는 방금 똑같은 입력으로 실패했습니다: {error} "
+    "같은 입력으로 다시 부르지 말고, 입력을 바꾸거나 고객에게 확인하세요."
+)
 MAX_TOKENS_PER_CALL = 16000
 
 
@@ -78,6 +85,19 @@ def _content_summary(content: Any) -> Any:
     return [_block_summary(b) for b in content]
 
 
+def _user_texts(messages: list) -> list[str]:
+    """고객이 직접 쓴 메시지만 모은다. tool_result가 든 user 메시지는 뺀다."""
+    texts = []
+    for message in messages:
+        if message["role"] != "user":
+            continue
+        if isinstance(message["content"], str):
+            texts.append(message["content"])
+        else:
+            texts += [b["text"] for b in message["content"] if isinstance(b, dict) and b.get("type") == "text"]
+    return texts
+
+
 def _extract_text(content: list) -> str:
     return "\n".join(b.text for b in content if b.type == "text").strip()
 
@@ -98,6 +118,8 @@ def run_agent(
 ) -> AgentResult:
     tool_calls: list[dict] = []
     usage = {"input_tokens": 0, "output_tokens": 0}
+    # (도구 이름 + 입력) -> 실패 메시지. 이번 요청 안에서만 기억한다.
+    failed_calls: dict[str, str] = {}
 
     for iteration in range(1, config.max_iterations + 1):
         started = time.perf_counter()
@@ -159,11 +181,19 @@ def run_agent(
             return AgentResult(reply, tool_calls, response.stop_reason, usage)
 
         tool_results = []
+        context = ToolContext(user_texts=_user_texts(messages))
         for block in response.content:
             if block.type != "tool_use":
                 continue
             started = time.perf_counter()
-            outcome = registry.execute(block.name, block.input)
+            call_key = f"{block.name}:{json.dumps(block.input, ensure_ascii=False, sort_keys=True)}"
+            repeated = call_key in failed_calls
+            if repeated:
+                outcome = ToolOutcome(REPEATED_FAILURE.format(error=failed_calls[call_key]), True)
+            else:
+                outcome = registry.execute(block.name, block.input, context)
+                if outcome.is_error:
+                    failed_calls[call_key] = outcome.content
             ms = round((time.perf_counter() - started) * 1000)
             tracer.log(
                 "tool_call",
@@ -173,6 +203,7 @@ def run_agent(
                 input=block.input,
                 output=outcome.content,
                 is_error=outcome.is_error,
+                repeated_failure=repeated,
                 ms=ms,
             )
             tool_calls.append({"name": block.name, "input": block.input, "is_error": outcome.is_error, "ms": ms})

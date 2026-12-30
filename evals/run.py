@@ -12,6 +12,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -28,11 +29,24 @@ from evals.replay import KakaoReplay
 
 ROOT = Path(__file__).resolve().parent.parent
 SCENARIO_PATH = Path(__file__).parent / "scenarios.json"
+LISTING_PATH = Path(__file__).parent / "synthetic_listings.json"
 RESULT_DIR = Path(__file__).parent / "results"
+LISTING_PLACEHOLDER = re.compile(r"\{listing:([\w-]+)\}")
 
 
-def load_scenarios(path: Path = SCENARIO_PATH) -> list[dict]:
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_scenarios(path: Path = SCENARIO_PATH, listing_path: Path = LISTING_PATH) -> list[dict]:
+    """시나리오를 읽고, 대화의 {listing:<id>}를 합성 매물 글로 바꾼다."""
+    scenarios = json.loads(path.read_text(encoding="utf-8"))
+    listings = {item["id"]: item["text"] for item in json.loads(listing_path.read_text(encoding="utf-8"))["listings"]}
+
+    def fill(match: re.Match) -> str:
+        if match.group(1) not in listings:
+            raise ValueError(f"합성 매물 id가 없습니다: {match.group(1)}")
+        return listings[match.group(1)]
+
+    for scenario in scenarios:
+        scenario["turns"] = [LISTING_PLACEHOLDER.sub(fill, turn) for turn in scenario["turns"]]
+    return scenarios
 
 
 def run_scenario(scenario, client, registry, tracer, config, replay, run_id) -> dict:

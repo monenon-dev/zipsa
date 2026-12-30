@@ -18,6 +18,9 @@ class FakeKakao:
         path = url.removeprefix(kakao.KAKAO_LOCAL_URL)
         self.calls.append({"path": path, "params": params, "headers": headers})
         result = self.routes[path]
+        # 리스트면 호출마다 차례로 돌려준다 (마지막 것은 계속 반복)
+        if isinstance(result, list):
+            result = result.pop(0) if len(result) > 1 else result[0]
         if isinstance(result, Exception):
             raise result
         status, body = result
@@ -32,6 +35,13 @@ def registry():
 @pytest.fixture(autouse=True)
 def kakao_key(monkeypatch):
     monkeypatch.setenv("KAKAO_REST_API_KEY", "test-key")
+
+
+@pytest.fixture(autouse=True)
+def no_sleep(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(kakao.time, "sleep", sleeps.append)
+    return sleeps
 
 
 def use_fake(monkeypatch, routes):
@@ -214,3 +224,41 @@ def test_kakao_failures_become_tool_errors(monkeypatch, registry, response, expe
     assert is_error
     assert expected in message
     assert "test-key" not in message
+
+
+# --- 일시적 오류 재시도 ---
+
+GEOCODE_HIT = (200, {"documents": [address_doc("서울 강남구 역삼동 737", 127.036, 37.500)]})
+
+
+@pytest.mark.parametrize("first_failure", [httpx.ReadTimeout("timeout"), httpx.ConnectError("down"), (503, {"msg": "busy"})])
+def test_transient_failure_retried(monkeypatch, registry, no_sleep, first_failure):
+    fake = use_fake(monkeypatch, {"/search/address.json": [first_failure, GEOCODE_HIT]})
+
+    is_error, result = run(registry, "geocode", {"query": "서울 강남구 테헤란로 152"})
+
+    assert not is_error
+    assert result["items"][0]["lat"] == 37.5
+    assert len(fake.calls) == 2
+    assert no_sleep == [kakao.RETRY_BACKOFF_SECONDS]
+
+
+def test_gives_up_after_max_attempts(monkeypatch, registry, no_sleep):
+    fake = use_fake(monkeypatch, {"/search/address.json": [httpx.ReadTimeout("timeout")]})
+
+    is_error, message = run(registry, "geocode", {"query": "강남역"})
+
+    assert is_error
+    assert f"{kakao.MAX_ATTEMPTS}번 시도" in message and "다시 시도하지" in message
+    assert len(fake.calls) == kakao.MAX_ATTEMPTS
+    assert no_sleep == [kakao.RETRY_BACKOFF_SECONDS, kakao.RETRY_BACKOFF_SECONDS * 2]
+
+
+@pytest.mark.parametrize("status", [429, 401, 400])
+def test_client_errors_not_retried(monkeypatch, registry, status):
+    fake = use_fake(monkeypatch, {"/search/address.json": (status, {"msg": "no"})})
+
+    is_error, _ = run(registry, "geocode", {"query": "강남역"})
+
+    assert is_error
+    assert len(fake.calls) == 1

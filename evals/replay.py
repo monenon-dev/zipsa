@@ -5,7 +5,8 @@ httpx.get 자리에 끼워 넣어 쓰며, 도구 코드(geocode, nearby_poi)는 
 
 - 키: 경로 + 검색어(또는 카테고리 코드) + 반경. 좌표와 결과 수(size)는 키에서 뺀다.
   모델이 고른 후보 좌표가 조금 달라도 같은 녹화를 쓰고, size는 재생할 때 잘라서 맞춘다.
-- 녹화가 없는 요청은 연결 오류로 처리해 도구가 is_error를 돌려주게 하고, misses에 남긴다.
+- 녹화가 없는 요청은 404 응답으로 처리해 도구가 is_error를 돌려주게 하고, misses에 남긴다.
+  (연결 오류로 내면 kakao.py가 일시적 오류로 보고 재시도한다.)
 - record=True면 녹화가 없는 요청만 실제 API를 불러 저장한다. 실패 응답은 저장하지 않는다.
 """
 
@@ -55,7 +56,7 @@ class KakaoReplay:
         if key not in self.fixtures:
             if not self.record:
                 self.misses.append(key)
-                raise httpx.ConnectError(f"녹화되지 않은 요청: {key}")
+                return httpx.Response(404, json={"msg": f"녹화되지 않은 요청: {key}"}, request=httpx.Request("GET", url))
             live_params = {**params, "size": NEARBY_MAX_SIZE} if is_nearby else params
             response = self.live_get(url, params=live_params, headers=headers, timeout=timeout)
             if response.status_code != 200:

@@ -7,8 +7,8 @@ import pytest
 from anthropic.types import TextBlock, ToolUseBlock
 from pydantic import BaseModel
 
-from app.harness.loop import LoopConfig, run_agent
-from app.harness.registry import ToolRegistry
+from app.harness.loop import LoopConfig, _user_texts, run_agent
+from app.harness.registry import ToolError, ToolRegistry
 from app.harness.trace import Tracer
 
 
@@ -201,3 +201,43 @@ def test_api_error_does_not_raise(registry, tracer, tmp_path):
     assert result.stop_reason == "api_error"
     assert messages[-1]["role"] == "assistant"
     assert read_trace(tmp_path)[0]["event"] == "model_error"
+
+
+def test_user_texts_exclude_tool_results():
+    messages = [
+        {"role": "user", "content": "강남역 근처 알려 줘"},
+        {"role": "assistant", "content": [TextBlock(type="text", text="확인하겠습니다")]},
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "도구 결과"}]},
+        {"role": "user", "content": [{"type": "text", "text": "두 번째 메시지"}]},
+    ]
+    assert _user_texts(messages) == ["강남역 근처 알려 줘", "두 번째 메시지"]
+
+
+def test_repeated_failed_call_not_executed(tracer, tmp_path):
+    reg = ToolRegistry()
+    calls = []
+
+    @reg.register("geocode", "장소 좌표 검색", PlaceInput)
+    def geocode(args: PlaceInput):
+        calls.append(args.query)
+        raise ToolError("찾지 못했습니다")
+
+    client = FakeClient(
+        [
+            make_response([tool_use("geocode", {"query": "없는곳"}, "t1")], "tool_use"),
+            make_response([tool_use("geocode", {"query": "없는곳"}, "t2")], "tool_use"),
+            make_response([tool_use("geocode", {"query": "다른곳"}, "t3")], "tool_use"),
+            make_response([text("확인하지 못했습니다.")], "end_turn"),
+        ]
+    )
+    messages = [{"role": "user", "content": "없는곳 찾아 줘"}]
+
+    run_agent(client, reg, tracer, messages, LoopConfig())
+
+    # 같은 입력의 두 번째 호출은 실행하지 않고, 입력이 다르면 다시 실행한다
+    assert calls == ["없는곳", "다른곳"]
+    repeated = messages[4]["content"][0]
+    assert repeated["is_error"] is True
+    assert "똑같은 입력" in repeated["content"] and "찾지 못했습니다" in repeated["content"]
+    flags = [r["repeated_failure"] for r in read_trace(tmp_path) if r["event"] == "tool_call"]
+    assert flags == [False, True, False]

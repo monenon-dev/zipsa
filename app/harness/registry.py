@@ -3,10 +3,11 @@
 - 도구는 @registry.register(...) 데코레이터로 등록한다. 입력 스키마는 pydantic 모델로 정의한다.
 - execute()는 절대 예외를 밖으로 던지지 않는다. 검증 실패, 알 수 없는 도구, 실행 예외는 모두
   모델이 읽고 고칠 수 있는 에러 문자열(is_error=True)로 바꿔 돌려준다.
+- uses_context=True로 등록한 도구는 func(args, context)로 불린다. context는 루프가 대화 히스토리에서 만든 ToolContext다.
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from pydantic import BaseModel, ValidationError
@@ -17,11 +18,19 @@ class ToolError(Exception):
 
 
 @dataclass
+class ToolContext:
+    """도구가 볼 수 있는 대화 정보. 지금은 고객이 직접 쓴 메시지(텍스트)만 담는다."""
+
+    user_texts: list[str] = field(default_factory=list)
+
+
+@dataclass
 class Tool:
     name: str
     description: str
     input_model: type[BaseModel]
-    func: Callable[[Any], Any]
+    func: Callable[..., Any]
+    uses_context: bool = False
 
 
 @dataclass
@@ -57,11 +66,11 @@ class ToolRegistry:
     def __init__(self) -> None:
         self._tools: dict[str, Tool] = {}
 
-    def register(self, name: str, description: str, input_model: type[BaseModel]):
-        def decorator(func: Callable[[Any], Any]) -> Callable[[Any], Any]:
+    def register(self, name: str, description: str, input_model: type[BaseModel], uses_context: bool = False):
+        def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
             if name in self._tools:
                 raise ValueError(f"이미 등록된 도구 이름입니다: {name}")
-            self._tools[name] = Tool(name, description, input_model, func)
+            self._tools[name] = Tool(name, description, input_model, func, uses_context)
             return func
 
         return decorator
@@ -77,7 +86,7 @@ class ToolRegistry:
             for tool in self._tools.values()
         ]
 
-    def execute(self, name: str, raw_input: Any) -> ToolOutcome:
+    def execute(self, name: str, raw_input: Any, context: ToolContext | None = None) -> ToolOutcome:
         tool = self._tools.get(name)
         if tool is None:
             available = ", ".join(self._tools) or "(없음)"
@@ -92,7 +101,7 @@ class ToolRegistry:
             )
 
         try:
-            result = tool.func(args)
+            result = tool.func(args, context or ToolContext()) if tool.uses_context else tool.func(args)
         except ToolError as e:
             return ToolOutcome(f"도구 실행 실패 ({name}): {e}", True)
         except Exception as e:

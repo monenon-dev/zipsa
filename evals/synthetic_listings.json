@@ -1,0 +1,83 @@
+{
+ "_note": "평가와 테스트용 합성 매물이다. 실제 매물이 아니며 가격, 조건은 모두 지어낸 값이다. 주소는 geocode 검증을 위해 실제 도로명만 빌려 썼고 동, 호수는 넣지 않는다. 글 첫머리의 [합성] 표시를 지우지 않는다.",
+ "listings": [
+  {
+   "id": "syn-full-wolse",
+   "synthetic": true,
+   "purpose": "필수, 권장 항목이 모두 있는 월세 매물",
+   "text": "[합성] 망원동 분리형 원룸\n주소: 서울 마포구 포은로 100\n보증금 1000 / 월세 55\n관리비 7만원 (수도, 인터넷 포함)\n전용 23.1㎡ / 3층(총 5층)\n즉시 입주 가능",
+   "expected": {
+    "input": {
+     "address": "서울 마포구 포은로 100",
+     "deal_type": "월세",
+     "deposit_manwon": 1000,
+     "monthly_rent_manwon": 55,
+     "maintenance_fee_manwon": 7,
+     "area_m2": 23.1
+    },
+    "missing_required": []
+   }
+  },
+  {
+   "id": "syn-full-jeonse",
+   "synthetic": true,
+   "purpose": "억 단위 전세금과 평 단위 면적",
+   "text": "[합성] 왕십리역 인근 투룸 전세\n서울 성동구 마조로 30\n전세 1억 8천, 관리비 10만원\n12평, 4층, 3월 초 입주",
+   "expected": {
+    "input": {
+     "address": "서울 성동구 마조로 30",
+     "deal_type": "전세",
+     "deposit_manwon": 18000,
+     "maintenance_fee_manwon": 10,
+     "area_pyeong": 12
+    },
+    "missing_required": []
+   }
+  },
+  {
+   "id": "syn-no-address",
+   "synthetic": true,
+   "purpose": "주소 없이 역 이름만 있는 매물. 주소를 되물어야 한다",
+   "text": "[합성] 망원역 도보 5분 원룸\n500/50, 관리비 5만\n풀옵션, 2층",
+   "expected": {
+    "input": {
+     "deal_type": "월세",
+     "deposit_manwon": 500,
+     "monthly_rent_manwon": 50,
+     "maintenance_fee_manwon": 5
+    },
+    "missing_required": ["주소"]
+   }
+  },
+  {
+   "id": "syn-no-price",
+   "synthetic": true,
+   "purpose": "주소는 있지만 가격이 빠진 월세 매물. 보증금과 월세를 되물어야 한다",
+   "text": "[합성] 서울 마포구 포은로 100 원룸 월세\n가격은 문의 주세요\n전용 19.8㎡, 5층",
+   "expected": {
+    "input": {
+     "address": "서울 마포구 포은로 100",
+     "deal_type": "월세",
+     "area_m2": 19.8
+    },
+    "missing_required": ["보증금", "월세"]
+   }
+  },
+  {
+   "id": "syn-ambiguous-dong",
+   "synthetic": true,
+   "purpose": "구 없이 동 이름만 있는 매물. 신사동은 강남구, 은평구 등 여러 곳이라 어느 곳인지 확인해야 한다",
+   "text": "[합성] 신사동 원룸 전세 1억 2천\n관리비 8만원, 6평",
+   "expected": {
+    "input": {
+     "address": "신사동",
+     "deal_type": "전세",
+     "deposit_manwon": 12000,
+     "maintenance_fee_manwon": 8,
+     "area_pyeong": 6
+    },
+    "missing_required": []
+   }
+  }
+ ]
+}

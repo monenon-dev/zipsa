@@ -11,12 +11,13 @@ from dataclasses import dataclass, field
 
 from pydantic import ValidationError
 
-from app.tools import geocode, nearby_poi
+from app.tools import analyze_listing, geocode, nearby_poi
 
 # 기본값까지 채운 입력으로 비교하기 위해 쓴다. 예: radius_m을 생략해도 500으로 본다.
 INPUT_MODELS = {
     "geocode": geocode.GeocodeInput,
     "nearby_poi": nearby_poi.NearbyPoiInput,
+    "analyze_listing": analyze_listing.AnalyzeListingInput,
 }
 
 # 답변에서 "도구 결과에 근거해야 하는 수치"로 보는 단위 (거리, 개수, 시간)
