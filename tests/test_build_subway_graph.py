@@ -1,11 +1,13 @@
 import csv
 
+import httpx
 import pytest
 
 from app.data.build_subway_graph import (
     RIDES_CSV,
     TRANSFER_MIN,
     build_graph,
+    fetch_master,
     normalize,
     parse_minutes,
     parse_rides,
@@ -102,3 +104,23 @@ def test_coord_alias():
 def test_build_graph_reports_missing_coords():
     with pytest.raises(ValueError, match="2호선:을지로입구"):
         build_graph([("2호선", "시청", "을지로입구", 1.5)], [master("2호선", "시청")])
+
+
+@pytest.mark.parametrize(
+    "result",
+    [httpx.Response(500, text="error"), httpx.ConnectError("down")],
+)
+def test_fetch_master_hides_key(monkeypatch, result):
+    def fake_get(url, timeout=None):
+        if isinstance(result, Exception):
+            raise result
+        return httpx.Response(result.status_code, text=result.text, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    with pytest.raises(RuntimeError) as info:
+        fetch_master("SECRET-KEY-123")
+
+    assert "SECRET-KEY-123" not in str(info.value)
+    # 원래 httpx 예외(URL 포함)가 예외 체인으로 출력되지 않아야 한다
+    assert info.value.__cause__ is None
+    assert info.value.__context__ is None or info.value.__suppress_context__

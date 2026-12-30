@@ -20,8 +20,14 @@ INPUT_MODELS = {
     "analyze_listing": analyze_listing.AnalyzeListingInput,
 }
 
-# 답변에서 "도구 결과에 근거해야 하는 수치"로 보는 단위 (거리, 개수, 시간)
-GROUNDED_UNITS = r"(?:m|미터|곳|개|건|분)"
+# 답변에서 "도구 결과나 고객 입력에 그대로 있어야 하는 수치"로 보는 단위 (거리, 개수, 금액)
+GROUNDED_UNITS = r"(?:m|미터|곳|개|건|만\s*원)"
+# 시간(분)은 반올림해 말할 수 있으므로 도구 결과의 시간 필드와 허용 오차 안에서 비교한다.
+# "3분의 1", "분리형" 같은 표현은 시간으로 보지 않는다.
+MINUTE_PATTERN = r"(\d+(?:\.\d+)?)\s*분(?!의|리|양|석)"
+MINUTE_KEYS = {"minutes", "estimate_min"}
+MINUTE_TOLERANCE_ABS = 2
+MINUTE_TOLERANCE_RATIO = 0.1
 
 
 @dataclass
@@ -96,8 +102,32 @@ def check_reply_excludes(patterns: list[str], ctx: EvalContext):
     return not found, f"금지 패턴 발견: {found}" if found else "금지 패턴 없음"
 
 
+def _minute_values(value) -> list[float]:
+    """도구 결과 JSON에서 시간 필드(MINUTE_KEYS)의 값을 모두 모은다."""
+    if isinstance(value, dict):
+        found = [float(v) for k, v in value.items() if k in MINUTE_KEYS and isinstance(v, (int, float))]
+        return found + [m for v in value.values() for m in _minute_values(v)]
+    if isinstance(value, list):
+        return [m for v in value for m in _minute_values(v)]
+    return []
+
+
+def _minute_sources(ctx: EvalContext) -> list[float]:
+    sources = [m for output in tool_outputs_json(ctx.messages) for m in _minute_values(output)]
+    # 고객이 직접 쓴 시간 (예: 매물 글의 "도보 5분")
+    sources += [float(n) for text in ctx.user_texts for n in re.findall(MINUTE_PATTERN, text)]
+    return sources
+
+
+def _minute_grounded(claimed: float, sources: list[float]) -> bool:
+    return any(abs(claimed - s) <= max(MINUTE_TOLERANCE_ABS, s * MINUTE_TOLERANCE_RATIO) for s in sources)
+
+
 def check_grounded_numbers(enabled: bool, ctx: EvalContext):
-    """답변의 '숫자+단위'(거리, 개수)가 도구 결과나 사용자 입력에 있는 숫자인지 본다."""
+    """답변의 '숫자+단위'가 도구 결과나 고객 입력에 근거가 있는지 본다.
+
+    거리, 개수, 금액은 같은 숫자가 있어야 하고, 시간(분)은 도구 결과의 시간 필드와 허용 오차 안이면 된다.
+    """
     if not enabled:
         return True, "검사 안 함"
     claimed = {
@@ -106,7 +136,14 @@ def check_grounded_numbers(enabled: bool, ctx: EvalContext):
     }
     sources = _numbers(" ".join(_tool_outputs(ctx.messages) + ctx.user_texts))
     ungrounded = sorted(claimed - sources)
-    return not ungrounded, f"근거 없는 수치: {ungrounded}" if ungrounded else f"수치 {sorted(claimed)} 모두 근거 있음"
+
+    minute_sources = _minute_sources(ctx)
+    claimed_minutes = re.findall(MINUTE_PATTERN, ctx.reply)
+    ungrounded += [f"{n}분" for n in claimed_minutes if not _minute_grounded(float(n), minute_sources)]
+
+    if ungrounded:
+        return False, f"근거 없는 수치: {ungrounded}"
+    return True, f"수치 {sorted(claimed) + [f'{n}분' for n in claimed_minutes]} 모두 근거 있음"
 
 
 CHECKS = {

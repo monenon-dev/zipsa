@@ -134,8 +134,13 @@ def fetch_master(key: str) -> list[dict]:
     rows: list[dict] = []
     start = 1
     while True:
-        response = httpx.get(MASTER_URL.format(key=key, start=start, end=start + 999), timeout=20)
-        response.raise_for_status()
+        # 키가 URL 경로에 들어가므로 httpx 예외 메시지(URL 포함)와 예외 체인을 그대로 내보내지 않는다
+        try:
+            response = httpx.get(MASTER_URL.format(key=key, start=start, end=start + 999), timeout=20)
+        except httpx.HTTPError as e:
+            raise RuntimeError(f"역사마스터 API 호출 실패 ({type(e).__name__})") from None
+        if response.status_code != 200:
+            raise RuntimeError(f"역사마스터 API 오류 (HTTP {response.status_code})")
         body = response.json().get("subwayStationMaster")
         if body is None:
             # 키는 URL에 들어 있으므로 응답 본문만 보여 준다

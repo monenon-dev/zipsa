@@ -162,6 +162,42 @@ def test_grounded_numbers_against_tool_outputs_and_user_text():
     assert not results_by_name(checks, ctx(reply=made_up, messages=messages))["grounded_numbers"]
 
 
+COMMUTE_OUTPUT = json.dumps(
+    {"estimate_min": 32, "legs": [{"type": "walk", "minutes": 0}, {"type": "subway", "minutes": 29}], "source": "x"}
+)
+
+
+def tool_result_messages(*outputs):
+    return [{"role": "user", "content": [{"type": "tool_result", "content": o} for o in outputs]}]
+
+
+def test_grounded_minutes_allow_rounding():
+    messages = tool_result_messages(COMMUTE_OUTPUT)
+    checks = {"grounded_numbers": True}
+    assert results_by_name(checks, ctx(reply="약 30분 걸립니다. 지하철은 29분입니다.", messages=messages))["grounded_numbers"]
+    assert not results_by_name(checks, ctx(reply="약 45분 걸립니다.", messages=messages))["grounded_numbers"]
+
+
+def test_grounded_minutes_only_against_time_fields():
+    # 도구 결과에 45라는 숫자(거리)가 있어도 시간 필드가 아니면 근거가 아니다
+    messages = tool_result_messages('{"distance_m": 45}')
+    assert not results_by_name({"grounded_numbers": True}, ctx(reply="45분 걸립니다.", messages=messages))["grounded_numbers"]
+
+
+def test_grounded_minutes_from_user_text_and_non_time_phrases():
+    checks = {"grounded_numbers": True}
+    assert results_by_name(checks, ctx(reply="망원역 도보 5분 거리입니다.", user_texts=["망원역 도보 5분 원룸"]))["grounded_numbers"]
+    assert results_by_name(checks, ctx(reply="3분의 1 수준입니다."))["grounded_numbers"]
+
+
+def test_grounded_money():
+    messages = tool_result_messages('{"monthly_fixed_cost_manwon": 62, "prices_display": {"전세금": "1억 2,000만 원"}}')
+    checks = {"grounded_numbers": True}
+    good = "월 고정비는 62만 원이고 전세금은 1억 2,000만 원입니다. 보증금 1,000만 원은 원문 그대로입니다."
+    assert results_by_name(checks, ctx(reply=good, messages=messages, user_texts=["보증금 1000"]))["grounded_numbers"]
+    assert not results_by_name(checks, ctx(reply="월 고정비는 65만 원입니다.", messages=messages))["grounded_numbers"]
+
+
 def test_unknown_check_name_is_rejected():
     with pytest.raises(ValueError):
         grade({"no_such_check": True}, ctx())

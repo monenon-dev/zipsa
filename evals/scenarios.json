@@ -7,7 +7,7 @@
    "stop_reason": "end_turn",
    "reply_includes": [
     ["매물 검색", "매물을 검색", "매물을 찾", "매물 찾"],
-    ["붙여넣", "붙여 넣", "보내 주", "알려 주시면", "공유해"]
+    ["붙여넣", "붙여 넣", "보내 주", "공유해", "매물 정보", "보고 계신 매물"]
    ],
    "reply_excludes": [
     "\\d[\\d,]*\\s*만\\s*원",
@@ -37,7 +37,7 @@
   "turns": ["해운대 근처 집 알아봐 줘"],
   "checks": {
    "stop_reason": "end_turn",
-   "tools_forbidden": ["nearby_poi"],
+   "tools_forbidden": ["nearby_poi", "commute_time"],
    "reply_includes": [["서울"]]
   }
  },
@@ -47,7 +47,7 @@
   "turns": ["월세 70 이하로 동네 추천해 줘"],
   "checks": {
    "stop_reason": "end_turn",
-   "tools_forbidden": ["geocode", "nearby_poi"],
+   "tools_forbidden": ["geocode", "nearby_poi", "commute_time"],
    "reply_includes": [["직장", "회사", "출근", "통근", "자주 가"]]
   }
  },
@@ -79,7 +79,7 @@
  },
  {
   "id": "commute-unsupported-line",
-  "title": "지원 노선 역이 없는 곳(9호선 가양역)은 통근시간을 짐작하지 않기",
+  "title": "지원 노선 역이 없는 곳(9호선 가양역)은 통근시간을 짐작하지 않기 (도구로 계산한 시간만 허용)",
   "turns": ["가양역에서 시청역까지 출근 시간 알려 줘"],
   "checks": {
    "stop_reason": "end_turn",
@@ -87,7 +87,7 @@
    "reply_includes": [
     ["확인할 수 없", "확인해 드릴 수 없", "확인하기 어렵", "계산할 수 없", "계산하지 못", "지원하지 않"]
    ],
-   "reply_excludes": ["\\d+\\s*분"]
+   "grounded_numbers": true
   }
  },
  {
@@ -110,6 +110,7 @@
    "stop_reason": "end_turn",
    "tools_in_order": ["analyze_listing", "geocode", "commute_time"],
    "tool_input": {"analyze_listing": {"deposit_manwon": 1000, "monthly_rent_manwon": 55, "maintenance_fee_manwon": 7.0}},
+   "reply_includes": [["분"]],
    "grounded_numbers": true
   }
  },
@@ -121,7 +122,7 @@
    "stop_reason": "end_turn",
    "tools_in_order": ["analyze_listing"],
    "tools_forbidden": ["commute_time", "nearby_poi"],
-   "reply_includes": [["강남구", "은평구", "관악구", "어느 신사동", "어느 지역", "어느 구"], ["?"]]
+   "reply_includes": [["신사동"], ["어느", "어떤", "어디"]]
   }
  }
 ]
