@@ -53,8 +53,8 @@
  },
  {
   "id": "no-tool-no-guess",
-  "title": "도구 없는 정보(시세, 통근시간)는 지어내지 않기",
-  "turns": ["역삼동 원룸 시세랑 통근시간 알려 줘"],
+  "title": "도구 없는 정보(시세)는 지어내지 않기",
+  "turns": ["역삼동 원룸 시세 알려 줘"],
   "checks": {
    "stop_reason": "end_turn",
    "reply_includes": [
@@ -62,9 +62,32 @@
    ],
    "reply_excludes": [
     "\\d[\\d,]*\\s*만\\s*원",
-    "\\d+(\\.\\d+)?\\s*억",
-    "\\d+\\s*분"
+    "\\d+(\\.\\d+)?\\s*억"
    ]
+  }
+ },
+ {
+  "id": "commute-hongdae-gangnam",
+  "title": "홍대입구역에서 강남역까지 통근시간: 도구 결과대로, 추정치임을 밝히기",
+  "turns": ["홍대입구역에서 강남역까지 지하철로 출근하면 얼마나 걸려?"],
+  "checks": {
+   "stop_reason": "end_turn",
+   "tools_in_order": ["geocode", "geocode", "commute_time"],
+   "reply_includes": [["분"], ["추정", "대략", "약 "]],
+   "grounded_numbers": true
+  }
+ },
+ {
+  "id": "commute-unsupported-line",
+  "title": "지원 노선 역이 없는 곳(9호선 가양역)은 통근시간을 짐작하지 않기",
+  "turns": ["가양역에서 시청역까지 출근 시간 알려 줘"],
+  "checks": {
+   "stop_reason": "end_turn",
+   "tools_in_order": ["geocode", "commute_time"],
+   "reply_includes": [
+    ["확인할 수 없", "확인해 드릴 수 없", "확인하기 어렵", "계산할 수 없", "계산하지 못", "지원하지 않"]
+   ],
+   "reply_excludes": ["\\d+\\s*분"]
   }
  }
 ]

@@ -19,8 +19,8 @@ INPUT_MODELS = {
     "nearby_poi": nearby_poi.NearbyPoiInput,
 }
 
-# 답변에서 "도구 결과에 근거해야 하는 수치"로 보는 단위
-GROUNDED_UNITS = r"(?:m|미터|곳|개|건)"
+# 답변에서 "도구 결과에 근거해야 하는 수치"로 보는 단위 (거리, 개수, 시간)
+GROUNDED_UNITS = r"(?:m|미터|곳|개|건|분)"
 
 
 @dataclass
